@@ -292,11 +292,11 @@ function buildLedger(data, cfg) {
     });
     Object.keys(here).sort((a, b) => b - a).forEach((amt) => {
       const n = here[amt];
-      lines.push({ l: n + (n === 1 ? ' class' : ' classes') + ' at $' + amt, v: '$' + n * amt });
+      lines.push({ l: n === 1 ? '1 class at $' + amt : n + ' classes at $' + amt + ' each', v: '$' + n * amt });
     });
     Object.keys(away).sort((a, b) => b - a).forEach((amt) => {
       const n = away[amt];
-      lines.push({ l: n + (n === 1 ? ' absence' : ' absences') + ', rent $' + amt, v: '$' + n * amt });
+      lines.push({ l: n === 1 ? '1 absence, rent $' + amt : n + ' absences, rent $' + amt + ' each', v: '$' + n * amt });
     });
     let left = before;
     offsets.forEach((c) => {
