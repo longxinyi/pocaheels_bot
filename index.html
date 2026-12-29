@@ -498,6 +498,8 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
       h += '<div class="big">' + c.coming + '/' + c.total + ' <span>coming</span></div>';
       if (c.late.length) h += '<div><strong>Late:</strong> ' + esc(c.late.join(', ')) + '</div>';
       h += '<div><strong>Absent:</strong> ' + esc(c.absent.length ? c.absent.join(', ') : 'Nobody') + '</div>';
+      if (c.comingNames) h += '<div><strong>Coming:</strong> ' + esc(c.comingNames.length ? c.comingNames.join(', ') : 'Nobody') + '</div>';
+      if (c.cleaners && c.cleaners.length) h += '<div><strong>Cleaning:</strong> ' + esc(c.cleaners.join(', ')) + ' 🧹</div>';
       if (ui.edit) {
         var f = draftFor(s, c);
         h += c.everyone.map(function (p) {
@@ -757,7 +759,8 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
         return '<div class="cl"><div><span class="day-name">' + lab(c.date) + '</span>' + (c.title ? '<span class="when" style="display:block;font-weight:600">' + esc(c.title) + '</span>' : '') + (w !== usual ? '<span class="when">' + esc(w) + '</span>' : '') + (itemTag(c) ? '<br>' + itemTag(c) : '') + '</div><div class="seg">' +
           [['coming', 'Coming'], ['late', 'Late'], ['absent', 'Absent']].map(function (o) { return '<button class="' + o[0] + (c.status === o[0] ? ' on' : '') + '" aria-label="' + lab(c.date) + ': ' + o[1] + '" aria-pressed="' + (c.status === o[0]) + '" data-act="status" data-arg="' + c.date + '|' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
           noteInput(c, 'wide') +
-          (hint ? '<div class="hint wide">' + esc(hint) + '</div>' : '') + '</div>';
+          (hint ? '<div class="hint wide">' + esc(hint) + '</div>' : '') +
+          (c.cleaning && c.status !== 'absent' ? '<div class="note wide">🧹 You\'re cleaning after this class, with ' + esc(c.cleaners.filter(function (n) { return n !== S.me.name; }).join(', ')) + '.</div>' : c.cleaners && c.cleaners.length ? '<div class="hint wide">Cleaning: ' + esc(c.cleaners.join(', ')) + '</div>' : '') + '</div>';
       }).join('') + '</section>';
     }).join('');
   }

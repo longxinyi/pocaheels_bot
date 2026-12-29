@@ -321,6 +321,45 @@ function loadData() {
     proofs: readTable('Proofs'),
   };
 }
+// ---------- cleaning roster ----------
+const CLEANERS_PER_CLASS = 4;
+function seedHash(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+  return h;
+}
+/**
+ * Picks who cleans after each training, from the start month on. Worked out fresh each time, so
+ * nothing is stored. Each pick goes to whoever has cleaned least so far, with a random tie-break.
+ * Absences marked before the class starts free up the slot; changes made after it starts are ignored,
+ * so past rosters never move. A new joiner starts level with the person who has cleaned least.
+ */
+function cleaningRoster(data, cfg) {
+  const people = billable(data.people);
+  const statusBy = {};
+  data.status.forEach((s) => { statusBy[s.date + '|' + s.person_id] = s; });
+  const counts = {};
+  const roster = {};
+  const from = cfg.START_MONTH + '-01';
+  data.classes
+    .filter((c) => !c.cancelled && isTraining(c) && c.date >= from)
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+    .forEach((c) => {
+      const starts = c.date + 'T' + (c.start || cfg.DEFAULT_START) + ':00';
+      const active = people.filter((p) => c.date >= p.joined && !(p.left && c.date >= p.left));
+      const known = active.filter((p) => counts[p.id] !== undefined).map((p) => counts[p.id]);
+      const floor = known.length ? Math.min.apply(null, known) : 0;
+      active.forEach((p) => { if (counts[p.id] === undefined) counts[p.id] = floor; });
+      const present = active.filter((p) => {
+        const s = statusBy[c.date + '|' + p.id];
+        return !(s && s.status === 'absent' && s.marked_at < starts);
+      });
+      present.sort((a, b) => counts[a.id] - counts[b.id] || seedHash(c.date + a.id) - seedHash(c.date + b.id));
+      roster[c.date] = present.slice(0, CLEANERS_PER_CLASS).map((p) => p.id);
+      roster[c.date].forEach((id) => { counts[id] += 1; });
+    });
+  return roster;
+}
 function billable(people) { return people.filter((p) => (p.role === 'member' || p.role === 'admin') && p.pays === 'yes'); }
 
 // ---------- what each person is allowed to see ----------
@@ -353,6 +392,9 @@ function stateFor(me, month) {
   const mine = {};
   data.status.forEach((s) => { if (s.person_id === me.id) mine[s.date] = s; });
   const everyone = billable(data.people);
+  const roster = cleaningRoster(data, cfg);
+  const cleanerName = {};
+  data.people.forEach((p) => { cleanerName[p.id] = p.name; });
   function counts(c) {
     const active = everyone.filter((p) => c.date >= p.joined && !(p.left && c.date >= p.left));
     const away = active.filter((p) => data.status.some((s) => s.date === c.date && s.person_id === p.id && s.status === 'absent'));
@@ -370,6 +412,8 @@ function stateFor(me, month) {
     status: mine[c.date] ? mine[c.date].status : 'coming', note: mine[c.date] ? mine[c.date].note : '',
     paid: c.date.slice(0, 7) < cfg.START_MONTH || data.payments.some((p) => p.person_id === me.id && p.month === c.date.slice(0, 7)),
     offMonth: creditMonth(c.date.slice(0, 7)),
+    cleaners: (roster[c.date] || []).map((id) => cleanerName[id]),
+    cleaning: (roster[c.date] || []).indexOf(me.id) >= 0,
     // Marked absent before paying: the payment was already lower, so there is no credit to come.
     inPayment: !!mine[c.date] && mine[c.date].status === 'absent' && data.payments.some((p) => p.person_id === me.id && p.month === c.date.slice(0, 7) && mine[c.date].marked_at <= p.at),
   }));
@@ -416,6 +460,8 @@ function stateFor(me, month) {
         return {
           date: c.date, cancelled: !!c.cancelled, start: c.start, end: c.end, location: c.location, kind: c.kind || 'paid', title: c.title,
           coming: active.length - absent.length, total: active.length,
+          comingNames: active.filter((p) => absent.indexOf(p) < 0).map((p) => p.name),
+          cleaners: (roster[c.date] || []).map((id) => cleanerName[id]),
           absent: absent.map((p) => {
             const n = rows.find((s) => s.person_id === p.id).note;
             return n ? p.name + ' (' + n + ')' : p.name;
