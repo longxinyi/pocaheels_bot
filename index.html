@@ -552,7 +552,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
   function hgForm(f) {
     return '<div class="ev hangout">' + evTop(f.id ? 'Edit hangout' : 'New hangout') +
       '<label class="field">Name<input type="text" placeholder="e.g. Crew dinner" value="' + esc(f.title) + '" data-hg="title"></label>' +
-      '<div class="times"><label class="field">Starts (optional)<input type="time" value="' + esc(f.start) + '" data-hg="start"></label><label class="field">Ends (optional)<input type="time" value="' + esc(f.end) + '" data-hg="end"></label></div>' +
+      '<div class="times"><label class="field">Starts<input type="time" value="' + esc(f.start) + '" data-hg="start"></label><label class="field">Ends<input type="time" value="' + esc(f.end) + '" data-hg="end"></label></div>' +
       '<label class="field">Location (optional)<input type="text" value="' + esc(f.location) + '" data-hg="location"></label>' +
       '<label class="check"><input type="checkbox" data-hgcheck="notify"' + (f.notify ? ' checked' : '') + '><span>Inform group</span></label>' +
       SAVEROW('saveHangout', 'hgsave', canSaveHangout(), 'closeHangout') + '</div>';
@@ -857,14 +857,14 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
     startAdding: function () {
       ui.adding = true; ui.draft = null; ui.hg = null;
       var taken = S.admin.classes.some(function (c) { return c.date === ui.sel; });
-      if (taken) ui.draft = { date: ui.sel, kind: 'hangout', title: '', start: '', end: '', location: '', statuses: {}, notify: true };
+      if (taken) ui.draft = { date: ui.sel, kind: 'hangout', title: '', start: S.admin.defaults.start, end: S.admin.defaults.end, location: '', statuses: {}, notify: true };
       render();
     },
     stopAdding: function () { ui.adding = false; ui.draft = null; render(); },
-    addHangout: function () { ui.hg = { id: null, date: ui.sel, title: '', start: '', end: '', location: '', notify: true }; render(); },
+    addHangout: function () { var u = S.usual || {}; ui.hg = { id: null, date: ui.sel, title: '', start: u.start || '', end: u.end || '', location: '', notify: true }; render(); },
     editHangout: function (a) {
       var h = S.hangouts.filter(function (x) { return x.id === a; })[0];
-      ui.hg = { id: h.id, date: h.date, title: h.title, start: h.start, end: h.end, location: h.location, notify: true };
+      var u = S.usual || {}; ui.hg = { id: h.id, date: h.date, title: h.title, start: h.start || u.start || '', end: h.end || u.end || '', location: h.location, notify: true };
       render();
     },
     closeHangout: function () { ui.hg = null; render(); },
@@ -1053,8 +1053,8 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
     if (k === 'draftKind' && ui.draft) {
       var f = ui.draft, d = S.admin.defaults, wasHangout = f.kind === 'hangout';
       f.kind = e.target.value;
-      if (f.kind === 'hangout' && f.start === d.start && f.end === d.end && f.location === d.location) { f.start = ''; f.end = ''; f.location = ''; }
-      if (f.kind !== 'hangout' && wasHangout && !f.start && !f.end && !f.location) { f.start = d.start; f.end = d.end; f.location = d.location; }
+      if (f.kind === 'hangout' && f.location === d.location) f.location = '';
+      if (f.kind !== 'hangout' && wasHangout && !f.location) f.location = d.location;
       render();
     }
     var hc = e.target.getAttribute('data-hgcheck');

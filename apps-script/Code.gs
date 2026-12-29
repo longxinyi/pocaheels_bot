@@ -149,6 +149,17 @@ function writeTable(name, rows) {
 function logAction(actor, action, detail) {
   bookOrActive().getSheetByName('Log').appendRow([nowStamp(), actor, action, JSON.stringify(detail || {})]);
 }
+// A blank time takes the usual class time. With only one given, the other keeps the usual class length.
+function fillTimes(p, cfg) {
+  const mins = (x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  const fmt = (m) => { m = Math.max(0, Math.min(23 * 60 + 59, m)); return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); };
+  const len = Math.max(30, mins(cfg.DEFAULT_END) - mins(cfg.DEFAULT_START));
+  if (!p.start && !p.end) { p.start = cfg.DEFAULT_START; p.end = cfg.DEFAULT_END; }
+  else if (!p.start) p.start = fmt(mins(p.end) - len);
+  else if (!p.end) p.end = fmt(mins(p.start) + len);
+}
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
 function config() {
   const c = Object.assign({}, DEFAULTS);
   readTable('Config').forEach((r) => { c[r.key] = r.value; });
@@ -406,7 +417,7 @@ function stateFor(me, month) {
   const out = {
     me: { name: me.name, role: me.role, pays: me.pays === 'yes', tester },
     today: t, month: pm, due: dueDate(pm), paymentMonth: paymentMonth(cfg), startMonth: cfg.START_MONTH,
-    rent: Number(cfg.RENT), training: Number(cfg.TRAINING), paynow: cfg.PAYNOW,
+    rent: Number(cfg.RENT), training: Number(cfg.TRAINING), paynow: cfg.PAYNOW, usual: { start: cfg.DEFAULT_START, end: cfg.DEFAULT_END },
   };
   const mine = {};
   data.status.forEach((s) => { if (s.person_id === me.id) mine[s.date] = s; });
@@ -663,6 +674,7 @@ const MEMBER_ACTIONS = {
     ['start', 'end'].forEach((k) => {
       if (p[k] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(p[k])) throw new Error('Please enter a valid time');
     });
+    fillTimes(p, config());
     const location = String(p.location || '').trim().slice(0, 100);
     const rows = hangoutRows();
     if (p.id) {
