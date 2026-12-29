@@ -142,6 +142,11 @@ input:focus,select:focus{outline:2px solid var(--link);outline-offset:1px}
 .month small{font-family:var(--body);font-style:normal;font-size:14px;font-weight:600;color:var(--ok);white-space:nowrap}
 .month small.plainstatus{color:var(--text)}
 .month small.bad{color:var(--danger)}
+.ev{--c:var(--train);display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:16px;border-left:5px solid var(--c);background:var(--soft);background:color-mix(in srgb,var(--c) 10%,var(--bg))}
+.ev.free{--c:var(--free)}.ev.performance{--c:var(--perf)}.ev.hangout{--c:var(--hang)}.ev.cancelled{--c:var(--on-off)}.ev.new{--c:var(--hint)}
+.ev .plain{background:var(--bg)}
+.evtop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px}
+.evtop strong{font-size:17px}
 .infoline{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pencil{width:38px;height:38px;padding:0;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:var(--btn2);color:var(--on-btn2)}
 .cl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -193,6 +198,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
 .inline{display:flex;gap:8px}
 .inline input{flex:1;min-width:0}
 .inline button{width:auto;padding:0 18px}
+.inline .pencil{width:38px;padding:0}
 .subcard{padding:12px 0 0;border-top:1px solid var(--line);border-radius:0}
 </style>
 </head>
@@ -446,7 +452,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
     return '<section class="stage"><div class="calhead"><button class="icon" aria-label="Previous month" data-act="calMonth" data-arg="-1">&#8249;</button><h1>' + MONTH[ui.m] + ' <span>' + ui.y + '</span></h1><button class="icon" aria-label="Next month" data-act="calMonth" data-arg="1">&#8250;</button></div></section>' +
       '<section class="card"><div class="week"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div><div class="cal">' + cells + '</div>' +
       '<div class="legend"><span><i style="background:var(--train)"></i>Training</span><span><i style="background:var(--free)"></i>Extra</span><span><i style="background:var(--perf)"></i>Performance</span><span><i style="background:var(--hang)"></i>Hangout</span><span><i style="background:var(--off)"></i>Cancelled</span></div>' +
-      (S.admin ? '<div class="hint">Mondays are added as default.</div>' : '<div class="hint">Tap a date to see the details or add a hangout.</div>') + '</section>' + (S.admin ? selectedView(byDate) : memberSelected(byDate)) + hangoutSection();
+      (S.admin ? '<div class="hint">Mondays are added as default.</div>' : '<div class="hint">Tap a date to see the details or add a hangout.</div>') + '</section>' + dayView(byDate);
   }
   var PENCIL = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg>';
   var CHEVRON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>';
@@ -488,75 +494,82 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
         '<label class="check"><input type="checkbox" data-draftcheck="setDefault"' + (f.setDefault ? ' checked' : '') + '><span>Set as default cost for this and later classes</span></label>' : '') +
       '<label class="check"><input type="checkbox" data-draftcheck="notify"' + (f.notify ? ' checked' : '') + '><span>Inform group of changes</span></label>';
   }
-  function selectedView(byDate) {
-    var s = ui.sel;
-    if (!s) return '';
-    var c = byDate[s], tag = c ? itemTag(c) : '';
-    var h = '<section class="card"><div class="titlerow"><h2>' + lab(s) + '</h2>' + tag + '</div>';
-    if (c && c.title) h += '<div><strong>' + esc(c.title) + '</strong></div>';
-    if (!c) {
-      if (ui.adding) h += classFields(draftFor(s, null), true) + '<div class="btnrow"><button class="primary" data-act="addClass">Save</button><button class="plain" data-act="stopAdding">Discard</button></div>';
-      else h += '<div class="hint">Nothing on this date yet.</div>';
-    } else if (c.cancelled) {
-      h += '<div class="hint">Nobody is charged for this class.</div><button class="outline" data-act="restoreClass">Bring this class back</button>';
-    } else if (ui.editing) {
-      h += classFields(draftFor(s, c)) + '<div class="btnrow"><button class="primary" id="savebtn" data-act="saveClass"' + (canSave() ? '' : ' disabled') + '>Save</button><button class="plain" data-act="stopEditing">Discard</button></div>';
-    } else {
-      h += '<div class="infoline"><span>' + esc(whenWhere(c)) + '</span><button class="pencil" aria-label="Edit time and location" data-act="editClass">' + PENCIL + '</button></div>';
-      if (c.customCost && (!c.kind || c.kind === 'paid')) h += '<div><strong>Cost:</strong> $' + (c.rent + c.training) + ' ($' + c.rent + ' rent if absent)</div>';
-      h += '<div class="big">' + c.coming + '/' + c.total + ' <span>coming</span></div>';
-      if (c.late.length) h += '<div><strong>Late:</strong> ' + esc(c.late.join(', ')) + '</div>';
-      h += '<div><strong>Absent:</strong> ' + esc(c.absent.length ? c.absent.join(', ') : 'Nobody') + '</div>';
-      if (c.cleaners && c.cleaners.length) h += '<div><strong>Cleaning:</strong> ' + esc(c.cleaners.join(', ')) + ' 🧹</div>';
-      if (ui.edit) {
-        var f = draftFor(s, c);
-        h += c.everyone.map(function (p) {
-          var cur = f.statuses[p.id] || p.status;
-          return '<div class="row"><span>' + esc(p.name) + '</span><select aria-label="' + esc(p.name) + ' status" data-change="statusFor" data-arg="' + esc(p.id) + '">' + ['coming', 'late', 'absent'].map(function (o) { return '<option value="' + o + '"' + (cur === o ? ' selected' : '') + '>' + o[0].toUpperCase() + o.slice(1) + '</option>'; }).join('') + '</select></div>';
-        }).join('') + '<div class="btnrow"><button class="primary" id="savebtn" data-act="saveClass"' + (canSave() ? '' : ' disabled') + '>Save</button><button class="plain" data-act="stopEditing">Discard</button></div>';
-      } else {
-        h += '<div class="btnrow"><button class="outline" data-act="toggleEdit">Change status</button><button class="danger" data-act="cancelClass">' + (c.kind === 'performance' || c.kind === 'hangout' ? 'Cancel event' : 'Cancel class') + '</button></div>';
-      }
-    }
-    h += '</section>';
-    if (c && ui.adding) {
-      h += '<section class="card"><h2>New event</h2>' + '<div class="hint">This day already has ' + esc(c.title || ({ free: 'an extra training', performance: 'a performance' })[c.kind] || 'training') + '. To change it, use the pencil above.</div>' + classFields(draftFor(s, null), true, true) +
-        '<div class="btnrow"><button class="primary" data-act="addClass">Save</button><button class="plain" data-act="stopAdding">Discard</button></div></section>';
-    }
-    return h;
+  function evKind(c) { return c.cancelled ? 'cancelled' : (c.kind || 'paid'); }
+  function evTop(name, right) { return '<div class="evtop"><strong>' + name + '</strong>' + (right || '') + '</div>'; }
+  function className(c) {
+    var n = esc(c.title || KIND[c.kind || 'paid']);
+    if (c.cancelled) n += ' <span class="tag cancelled">Cancelled</span>';
+    else if (c.title && c.kind && c.kind !== 'paid') n += ' ' + itemTag(c);
+    return n;
   }
-
-  function hangoutSection() {
+  var SAVEROW = function (act, id, ok, discard) { return '<div class="btnrow"><button class="primary"' + (id ? ' id="' + id + '"' : '') + ' data-act="' + act + '"' + (ok ? '' : ' disabled') + '>Save</button><button class="plain" data-act="' + discard + '">Discard</button></div>'; };
+  function classBlock(c, s) {
+    var h = '<div class="ev ' + evKind(c) + '">';
+    if (c.cancelled) return h + evTop(className(c)) + (whenWhere(c) ? '<div>' + esc(whenWhere(c)) + '</div>' : '') + '<div class="hint">Nobody is charged for this class.</div><button class="outline" data-act="restoreClass">Bring this class back</button></div>';
+    if (ui.editing) return h + evTop(className(c)) + classFields(draftFor(s, c)) + SAVEROW('saveClass', 'savebtn', canSave(), 'stopEditing') + '</div>';
+    h += evTop(className(c), '<button class="pencil" aria-label="Edit this event" data-act="editClass">' + PENCIL + '</button>');
+    if (whenWhere(c)) h += '<div>' + esc(whenWhere(c)) + '</div>';
+    if (c.customCost && (!c.kind || c.kind === 'paid')) h += '<div><strong>Cost:</strong> $' + (c.rent + c.training) + ' ($' + c.rent + ' rent if absent)</div>';
+    h += '<div class="big">' + c.coming + '/' + c.total + ' <span>coming</span></div>';
+    if (c.late.length) h += '<div><strong>Late:</strong> ' + esc(c.late.join(', ')) + '</div>';
+    h += '<div><strong>Absent:</strong> ' + esc(c.absent.length ? c.absent.join(', ') : 'Nobody') + '</div>';
+    if (c.cleaners && c.cleaners.length) h += '<div><strong>Cleaning:</strong> ' + esc(c.cleaners.join(', ')) + ' 🧹</div>';
+    if (ui.edit) {
+      var f = draftFor(s, c);
+      h += c.everyone.map(function (p) {
+        var cur = f.statuses[p.id] || p.status;
+        return '<div class="row"><span>' + esc(p.name) + '</span><select aria-label="' + esc(p.name) + ' status" data-change="statusFor" data-arg="' + esc(p.id) + '">' + ['coming', 'late', 'absent'].map(function (o) { return '<option value="' + o + '"' + (cur === o ? ' selected' : '') + '>' + o[0].toUpperCase() + o.slice(1) + '</option>'; }).join('') + '</select></div>';
+      }).join('') + SAVEROW('saveClass', 'savebtn', canSave(), 'stopEditing');
+    } else {
+      h += '<div class="btnrow"><button class="outline" data-act="toggleEdit">Change status</button><button class="danger" data-act="cancelClass">' + (c.kind === 'performance' || c.kind === 'hangout' ? 'Cancel event' : 'Cancel class') + '</button></div>';
+    }
+    return h + '</div>';
+  }
+  function memberClassBlock(c, s) {
+    var h = '<div class="ev ' + evKind(c) + '">' + evTop(className(c));
+    if (whenWhere(c)) h += '<div>' + esc(whenWhere(c)) + '</div>';
+    if (c.cancelled) return h + '</div>';
+    h += '<div class="big">' + c.coming + '/' + c.total + ' <span>coming</span></div>';
+    var mine = S.myClasses.filter(function (x) { return x.date === s; })[0];
+    if (mine) h += '<div class="seg">' + [['coming', 'Coming'], ['late', 'Late'], ['absent', 'Absent']].map(function (o) { return '<button class="' + o[0] + (mine.status === o[0] ? ' on' : '') + '" aria-pressed="' + (mine.status === o[0]) + '" data-act="status" data-arg="' + s + '|' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' + noteInput(mine, '');
+    return h + '</div>';
+  }
+  function hgBlock(h) {
+    var w = whenWhere(h);
+    var btns = h.canEdit ? '<div class="inline"><button class="pencil" aria-label="Edit ' + esc(h.title) + '" data-act="editHangout" data-arg="' + esc(h.id) + '">' + PENCIL + '</button><button class="text-danger" data-act="deleteHangout" data-arg="' + esc(h.id) + '">' + (ui.confirmDel === h.id ? 'Tap again to delete' : 'Delete') + '</button></div>' : '';
+    return '<div class="ev hangout">' + evTop(esc(h.title), btns) +
+      (w ? '<div>' + esc(w) + '</div>' : '') +
+      '<div class="hint">Added by ' + esc(h.byName) + '</div>' +
+      '<div><strong>Going (' + h.going.length + '):</strong> ' + esc(h.going.length ? h.going.join(', ') : 'Nobody yet') + '</div>' +
+      '<button class="' + (h.imGoing ? 'plain' : 'outline') + '" data-act="goHangout" data-arg="' + esc(h.id) + '">' + (h.imGoing ? 'Can\'t make it' : 'I\'m going') + '</button></div>';
+  }
+  function hgForm(f) {
+    return '<div class="ev hangout">' + evTop(f.id ? 'Edit hangout' : 'New hangout') +
+      '<label class="field">Name<input type="text" placeholder="e.g. Crew dinner" value="' + esc(f.title) + '" data-hg="title"></label>' +
+      '<div class="times"><label class="field">Starts (optional)<input type="time" value="' + esc(f.start) + '" data-hg="start"></label><label class="field">Ends (optional)<input type="time" value="' + esc(f.end) + '" data-hg="end"></label></div>' +
+      '<label class="field">Location (optional)<input type="text" value="' + esc(f.location) + '" data-hg="location"></label>' +
+      '<label class="check"><input type="checkbox" data-hgcheck="notify"' + (f.notify ? ' checked' : '') + '><span>Inform group</span></label>' +
+      SAVEROW('saveHangout', 'hgsave', canSaveHangout(), 'closeHangout') + '</div>';
+  }
+  function dayView(byDate) {
     var s = ui.sel;
     if (!s) return '';
-    if (ui.adding || ui.editing || ui.edit) return '';
-    var items = S.hangouts.filter(function (h) { return h.date === s; });
-    var canAdd = s >= S.today || !!S.admin;
-    if (!items.length && !canAdd) return '';
-    var addBtn = S.admin
-      ? '<button class="outline" data-act="startAdding">Add event</button>'
-      : '<button class="outline" data-act="addHangout">Add a hangout</button>';
-    if (!items.length && !(ui.hg && ui.hg.date === s)) return addBtn;
-    var html = '<section class="card"><h2>Hangouts</h2>';
-    var f = ui.hg;
-    if (f && f.date === s) {
-      html += '<label class="field">Name<input type="text" placeholder="e.g. Crew dinner" value="' + esc(f.title) + '" data-hg="title"></label>' +
-        '<div class="times"><label class="field">Starts (optional)<input type="time" value="' + esc(f.start) + '" data-hg="start"></label><label class="field">Ends (optional)<input type="time" value="' + esc(f.end) + '" data-hg="end"></label></div>' +
-        '<label class="field">Location (optional)<input type="text" value="' + esc(f.location) + '" data-hg="location"></label>' +
-        '<label class="check"><input type="checkbox" data-hgcheck="notify"' + (f.notify ? ' checked' : '') + '><span>Inform group</span></label>' +
-        '<div class="btnrow"><button class="primary" id="hgsave" data-act="saveHangout"' + (canSaveHangout() ? '' : ' disabled') + '>Save</button><button class="plain" data-act="closeHangout">Discard</button></div>';
-      return html + '</section>';
-    }
-    html += items.map(function (h) {
-      var w = whenWhere(h);
-      var btns = h.canEdit ? '<div class="inline"><button class="pencil" aria-label="Edit ' + esc(h.title) + '" data-act="editHangout" data-arg="' + esc(h.id) + '">' + PENCIL + '</button><button class="text-danger" data-act="deleteHangout" data-arg="' + esc(h.id) + '">' + (ui.confirmDel === h.id ? 'Tap again to delete' : 'Delete') + '</button></div>' : '';
-      return '<div class="hg"><div class="hgtop"><strong>' + esc(h.title) + '</strong>' + btns + '</div>' +
-        (w ? '<div>' + esc(w) + '</div>' : '') +
-        '<div class="hint">Added by ' + esc(h.byName) + '</div>' +
-        '<div><strong>Going (' + h.going.length + '):</strong> ' + esc(h.going.length ? h.going.join(', ') : 'Nobody yet') + '</div>' +
-        '<button class="' + (h.imGoing ? 'plain' : 'outline') + '" data-act="goHangout" data-arg="' + esc(h.id) + '">' + (h.imGoing ? 'Can\'t make it' : 'I\'m going') + '</button></div>';
-    }).join('');
-    return html + '</section>' + (canAdd ? addBtn : '');
+    var c = byDate[s], f = ui.hg && ui.hg.date === s ? ui.hg : null;
+    var evs = [];
+    if (c) evs.push({ t: c.start || '', h: S.admin ? classBlock(c, s) : memberClassBlock(c, s) });
+    S.hangouts.forEach(function (x) {
+      if (x.date === s) evs.push({ t: x.start || '99', h: f && f.id === x.id ? hgForm(f) : hgBlock(x) });
+    });
+    evs.sort(function (a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; });
+    var open = ui.adding || ui.editing || ui.edit || !!f;
+    var h = '<section class="card"><h2>' + lab(s) + '</h2>' + evs.map(function (e) { return e.h; }).join('');
+    if (ui.adding && S.admin) {
+      h += '<div class="ev new">' + evTop('New event') + (c ? '<div class="hint">This day already has a class, so you can add a hangout.</div>' : '') +
+        classFields(draftFor(s, null), true, !!c) + SAVEROW('addClass', '', true, 'stopAdding') + '</div>';
+    } else if (f && !f.id) h += hgForm(f);
+    if (!evs.length && !open) h += '<div class="hint">Nothing on this date yet.</div>';
+    if (!open && (S.admin || s >= S.today)) h += S.admin ? '<button class="outline" data-act="startAdding">Add event</button>' : '<button class="outline" data-act="addHangout">Add a hangout</button>';
+    return h + '</section>';
   }
   function canSaveHangout() {
     var f = ui.hg;
@@ -565,21 +578,6 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
     var h = S.hangouts.filter(function (x) { return x.id === f.id; })[0];
     return !h || f.title.trim() !== h.title || f.start !== h.start || f.end !== h.end || f.location.trim() !== h.location;
   }
-  function memberSelected(byDate) {
-    var s = ui.sel;
-    if (!s) return '';
-    var c = byDate[s];
-    if (!c) return '<section class="card"><div class="titlerow"><h2>' + lab(s) + '</h2></div><div class="hint">No class on this date.</div></section>';
-    var h = '<section class="card"><div class="titlerow"><h2>' + lab(s) + '</h2>' + itemTag(c) + '</div>';
-    if (c.title) h += '<div><strong>' + esc(c.title) + '</strong></div>';
-    h += '<div>' + esc(whenWhere(c)) + '</div>';
-    if (c.cancelled) return h + '</section>';
-    h += '<div class="big">' + c.coming + '/' + c.total + ' <span>coming</span></div>';
-    var mine = S.myClasses.filter(function (x) { return x.date === s; })[0];
-    if (mine) h += '<div class="seg">' + [['coming', 'Coming'], ['late', 'Late'], ['absent', 'Absent']].map(function (o) { return '<button class="' + o[0] + (mine.status === o[0] ? ' on' : '') + '" aria-pressed="' + (mine.status === o[0]) + '" data-act="status" data-arg="' + s + '|' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' + noteInput(mine, '');
-    return h + '</section>';
-  }
-
   // ---------- admin: payments ----------
   function paymentsView() {
     var rows = S.admin.payments, claimed = [], unpaid = [], done = [];
