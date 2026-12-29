@@ -461,6 +461,17 @@ function handle(tgUser, action, p) {
     const id = String(tgUser.id);
     let people = readTable('People');
     let me = people.find((x) => x.id === id);
+    // Someone an admin added by Telegram username before they opened the app: link the row to them.
+    const uname = String(tgUser.username || '').toLowerCase();
+    if (!me && uname) {
+      me = people.find((x) => x.id.indexOf('u:') === 0 && x.username.toLowerCase() === uname);
+      if (me) {
+        me.id = id;
+        me.tg_name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ');
+        writeTable('People', people);
+        logAction(id, 'claimed_invite', { username: uname });
+      }
+    }
     if (!me) {
       me = { id, name: '', username: tgUser.username || '', tg_name: [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' '), role: 'pending', pays: '', joined: '', left: '' };
       people.push(me);
