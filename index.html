@@ -122,6 +122,10 @@ input[type=checkbox]{width:22px;height:22px;flex-shrink:0;accent-color:var(--btn
 .linked>div{min-width:0;overflow-wrap:anywhere}
 .linked button{flex-shrink:0}
 .histmonth{display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
+.drawer{border-radius:14px;background:var(--soft)}
+.drawer>.fold{background:transparent}
+.drawerbody{display:flex;flex-direction:column;gap:12px;padding:4px 14px 14px}
+.drawer .plain{background:var(--bg)}
 .okline{font-size:14px;text-align:right;color:var(--ok);font-weight:700}
 input[type=text],input[type=number],select{-webkit-appearance:none;appearance:none;font-weight:400;width:100%;min-height:44px;padding:0 14px;border:1px solid var(--input-line);border-radius:14px;background-color:var(--input-bg);color:var(--text)}
 select{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a06a96' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
@@ -640,7 +644,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
       if (r.state === 'paid') h += '<div class="line"><span>Paid</span><b>$' + r.paid + '</b></div>';
       if (r.state === 'claimed') h += '<div class="line"><span>Said they paid, not confirmed yet</span><b>$' + r.paid + '</b></div>';
       if (r.state !== 'none' && r.after) h += '<div class="note">' + esc(carryText(r.after, r.month)) + '</div>';
-      return '<div class="histmonth">' + head + h + '</div>';
+      return '<div class="drawer open">' + head + '<div class="drawerbody">' + h + '</div></div>';
     }).join('');
     return '<div class="overlay"><div class="sheet" role="dialog" aria-label="' + esc(p.name) + ' history"><div class="sheethead"><h2>' + esc(p.name) + '</h2><button class="icon" aria-label="Close" data-act="closeSheet">&times;</button></div>' + body + (p.pays && rows.length ? '<div class="hint">History starts from ' + monthOf(S.startMonth) + ' ' + S.startMonth.slice(0, 4) + '.</div>' : '') + '</div></div>';
   }
@@ -706,8 +710,9 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
     }).join('') + '<div class="hint">New people appear above after they open the app once.</div></section>';
     h += '<section class="card foldcard' + (isOpen('settings') ? '' : ' closed') + '">' + foldHead('settings', 'Settings', '');
     if (!isOpen('settings')) return h + '</section>';
-    h += foldHead('group', 'Group chat', a.group.id ? (a.group.title || 'Connected') : 'Not connected');
+    h += '<div class="drawer' + (isOpen('group') ? ' open' : '') + '">' + foldHead('group', 'Group chat', a.group.id ? (a.group.title || 'Connected') : 'Not connected');
     if (isOpen('group')) {
+      h += '<div class="drawerbody">';
       if (a.group.id) {
         h += '<div class="linked"><div>Connected to <strong>' + esc(a.group.title || 'your group') + '</strong></div><button class="text-danger" data-act="clearGroup">' + (ui.confirmGroup ? 'Tap again to remove' : 'Remove') + '</button></div>';
         [['payments', 'Payment reminders go to'], ['hangouts', 'Hangout messages go to']].forEach(function (t) {
@@ -725,21 +730,25 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
           return '<div class="row" style="justify-content:space-between"><span>' + esc(g.title) + '</span><button class="small" data-act="setGroup" data-arg="' + esc(g.id) + '">Connect</button></div>';
         }).join('') : '<div class="hint">No group found yet. Remove the bot from the group, add it again, then tap Find my group.</div>';
       }
+      h += '</div>';
     }
+    h += '</div>';
     var pn = ui.paynow === null ? S.paynow : ui.paynow;
     var d = S.admin.defaults, u = ui.usual || (ui.usual = { start: d.start, end: d.end, location: d.location, cleaners: String(d.cleaners), rent: String(d.rent), training: String(d.training) });
-    h += foldHead('usual', 'Usual class', whenWhere(d));
+    h += '<div class="drawer' + (isOpen('usual') ? ' open' : '') + '">' + foldHead('usual', 'Usual class', whenWhere(d));
     if (isOpen('usual')) {
-      h += '<div class="times"><label class="field">Starts<input type="time" value="' + esc(u.start) + '" data-usual="start"></label><label class="field">Ends<input type="time" value="' + esc(u.end) + '" data-usual="end"></label></div>' +
+      h += '<div class="drawerbody"><div class="times"><label class="field">Starts<input type="time" value="' + esc(u.start) + '" data-usual="start"></label><label class="field">Ends<input type="time" value="' + esc(u.end) + '" data-usual="end"></label></div>' +
         '<label class="field">Location<input type="text" value="' + esc(u.location) + '" data-usual="location"></label>' +
         '<div class="times"><label class="field">Rent ($)<input type="number" inputmode="decimal" min="0" step="0.5" value="' + esc(u.rent) + '" data-usual="rent"></label><label class="field">Training ($)<input type="number" inputmode="decimal" min="0" step="0.5" value="' + esc(u.training) + '" data-usual="training"></label></div>' +
         '<div class="hint">A class costs rent plus training. Absent members pay only the rent.</div>' +
         '<label class="field">People cleaning after each class<input type="number" inputmode="numeric" min="0" max="20" step="1" value="' + esc(u.cleaners) + '" data-usual="cleaners"></label>' +
         '<div class="hint">New Mondays use this time and place, and upcoming trainings still at the old ones move too. A new price applies from tomorrow, except classes you set a price for.</div>' +
-        '<button class="outline" data-act="saveUsual">Save</button>';
+        '<button class="outline" data-act="saveUsual">Save</button></div>';
     }
-    h += foldHead('paynow', 'PayNow number', S.paynow || 'Not set');
-    if (isOpen('paynow')) h += '<div class="inline"><input id="paynow" type="text" aria-label="PayNow number" placeholder="Shown to members" value="' + esc(pn) + '" data-input="paynow"><button class="outline" data-act="savePaynow">Save</button></div>';
+    h += '</div>';
+    h += '<div class="drawer' + (isOpen('paynow') ? ' open' : '') + '">' + foldHead('paynow', 'PayNow number', S.paynow || 'Not set');
+    if (isOpen('paynow')) h += '<div class="drawerbody"><div class="inline"><input id="paynow" type="text" aria-label="PayNow number" placeholder="Shown to members" value="' + esc(pn) + '" data-input="paynow"><button class="outline" data-act="savePaynow">Save</button></div></div>';
+    h += '</div>';
     return h + '<button class="plain" data-act="viewSheet">View sheet</button></section>';
   }
 
