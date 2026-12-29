@@ -519,7 +519,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
     h += '<div class="big">' + c.coming + '/' + c.total + ' <span>coming</span></div>';
     if (c.late.length) h += '<div><strong>Late:</strong> ' + esc(c.late.join(', ')) + '</div>';
     h += '<div><strong>Absent:</strong> ' + esc(c.absent.length ? c.absent.join(', ') : 'Nobody') + '</div>';
-    if (c.cleaners && c.cleaners.length) h += '<div><strong>Cleaning:</strong> ' + esc(c.cleaners.join(', ')) + ' 🧹</div>';
+    if (c.cleaners && c.cleaners.length) h += '<div><strong>Cleaning:</strong> ' + esc(c.cleaners.join(', ')) + '</div>';
     if (ui.edit) {
       var f = draftFor(s, c);
       h += c.everyone.map(function (p) {
@@ -700,7 +700,9 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
     }).join('') + '</section>';
     h += '<section class="card"><h2>Team</h2>' + a.people.map(function (p) {
       var label = p.role === 'admin' ? (p.pays || p.tester ? ' (admin)' : ' (teacher)') : '';
-      return '<div class="row team"><span>' + esc(p.name + label) + '</span><button class="text-link" data-act="history" data-arg="' + esc(p.id) + '">View history</button><button class="text-danger" data-act="removePerson" data-arg="' + esc(p.id) + '">Remove</button></div>';
+      return '<div class="row team"><span>' + esc(p.name + label) + '</span>' +
+        (p.pays ? '<button class="text-link" data-act="history" data-arg="' + esc(p.id) + '">View history</button>' : '') +
+        (p.role !== 'admin' ? '<button class="text-danger" data-act="removePerson" data-arg="' + esc(p.id) + '">Remove</button>' : '') + '</div>';
     }).join('') + '<div class="hint">New people appear above after they open the app once.</div></section>';
     h += '<section class="card foldcard' + (isOpen('settings') ? '' : ' closed') + '">' + foldHead('settings', 'Settings', '');
     if (!isOpen('settings')) return h + '</section>';
