@@ -878,10 +878,23 @@ const ADMIN_ACTIONS = {
     if (!location) throw new Error('Please enter a location');
     const n = Number(p.cleaners);
     if (!Number.isInteger(n) || n < 0 || n > 20) throw new Error('Please enter how many people clean, from 0 to 20');
+    const cost = {};
+    ['rent', 'training'].forEach((k) => {
+      if (p[k] === undefined) return;
+      const v = Number(p[k]);
+      if (p[k] === '' || isNaN(v) || v < 0 || v > 1000 || Math.round(v * 100) !== v * 100) throw new Error('Please enter a valid cost');
+      cost[k] = String(v);
+    });
+    const costChanged = (cost.rent !== undefined && cost.rent !== String(Number(cfg.RENT))) || (cost.training !== undefined && cost.training !== String(Number(cfg.TRAINING)));
     // Upcoming trainings still on the old usual time and place move to the new one.
     const t = today();
     const rows = readTable('Classes');
     rows.forEach((c) => {
+      // A new default price applies from tomorrow; earlier classes keep what they cost.
+      if (costChanged && c.date <= t) {
+        if (c.rent === '' || c.rent === undefined) c.rent = cfg.RENT;
+        if (c.training === '' || c.training === undefined) c.training = cfg.TRAINING;
+      }
       if (c.date <= t || c.cancelled || !isPaid(c)) return;
       if (c.start === cfg.DEFAULT_START && c.end === cfg.DEFAULT_END && c.location === cfg.DEFAULT_LOCATION) {
         c.start = p.start; c.end = p.end; c.location = location;
@@ -891,6 +904,10 @@ const ADMIN_ACTIONS = {
     setConfig('DEFAULT_START', p.start);
     setConfig('DEFAULT_END', p.end);
     setConfig('DEFAULT_LOCATION', location);
+    if (costChanged) {
+      setConfig('RENT', cost.rent);
+      setConfig('TRAINING', cost.training);
+    }
     if (String(n) !== String(cfg.CLEANERS || 4)) {
       setConfig('CLEANERS_OLD', String(cfg.CLEANERS || 4));
       setConfig('CLEANERS_FROM', t);

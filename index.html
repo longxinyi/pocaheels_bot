@@ -721,13 +721,15 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
       }
     }
     var pn = ui.paynow === null ? S.paynow : ui.paynow;
-    var d = S.admin.defaults, u = ui.usual || (ui.usual = { start: d.start, end: d.end, location: d.location, cleaners: String(d.cleaners) });
+    var d = S.admin.defaults, u = ui.usual || (ui.usual = { start: d.start, end: d.end, location: d.location, cleaners: String(d.cleaners), rent: String(d.rent), training: String(d.training) });
     h += foldHead('usual', 'Usual class', whenWhere(d));
     if (isOpen('usual')) {
       h += '<div class="times"><label class="field">Starts<input type="time" value="' + esc(u.start) + '" data-usual="start"></label><label class="field">Ends<input type="time" value="' + esc(u.end) + '" data-usual="end"></label></div>' +
         '<label class="field">Location<input type="text" value="' + esc(u.location) + '" data-usual="location"></label>' +
+        '<div class="times"><label class="field">Rent ($)<input type="number" inputmode="decimal" min="0" step="0.5" value="' + esc(u.rent) + '" data-usual="rent"></label><label class="field">Training ($)<input type="number" inputmode="decimal" min="0" step="0.5" value="' + esc(u.training) + '" data-usual="training"></label></div>' +
+        '<div class="hint">A class costs rent plus training. Absent members pay only the rent.</div>' +
         '<label class="field">People cleaning after each class<input type="number" inputmode="numeric" min="0" max="20" step="1" value="' + esc(u.cleaners) + '" data-usual="cleaners"></label>' +
-        '<div class="hint">New Mondays use this. Upcoming trainings still at the old usual time and place move too.</div>' +
+        '<div class="hint">New Mondays use this time and place, and upcoming trainings still at the old ones move too. A new price applies from tomorrow, except classes you set a price for.</div>' +
         '<button class="outline" data-act="saveUsual">Save</button>';
     }
     h += foldHead('paynow', 'PayNow number', S.paynow || 'Not set');
@@ -1021,7 +1023,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
     },
     saveUsual: function () {
       var u = ui.usual;
-      call('setDefaults', { start: u.start, end: u.end, location: u.location, cleaners: Number(u.cleaners) }, function () { ui.usual = null; toast('Saved.'); });
+      call('setDefaults', { start: u.start, end: u.end, location: u.location, cleaners: Number(u.cleaners), rent: u.rent, training: u.training }, function () { ui.usual = null; toast('Saved.'); });
     },
     savePaynow: function () { var v = ui.paynow === null ? S.paynow : ui.paynow; call('setPaynow', { value: v }, function () { ui.paynow = null; toast('Saved.'); }); },
     status: function (a) {
