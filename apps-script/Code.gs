@@ -786,7 +786,6 @@ const ADMIN_ACTIONS = {
     if (config().GROUP_CHAT_ID) throw new Error('Remove the current group first');
     setConfig('GROUP_CHAT_ID', String(p.id));
     setConfig('GROUP_TITLE', String(p.title || ''));
-    sendToGroup('hello~ this is poca heels crew bot! i will be everyone\'s secretary, in charge of payment and scheduling.\nopen the <a href="' + MINI_APP_LINK + '">miniapp</a> to see what i can do 🕺🏻🪩');
   },
   clearGroup() {
     ['GROUP_CHAT_ID', 'GROUP_TITLE', 'TOPIC_PAYMENTS', 'TOPIC_PAYMENTS_NAME', 'TOPIC_HANGOUTS', 'TOPIC_HANGOUTS_NAME'].forEach((k) => setConfig(k, ''));
