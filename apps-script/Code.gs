@@ -23,6 +23,9 @@ const DEFAULTS = {
   DEFAULT_START: '20:00',
   DEFAULT_END: '23:00',
   DEFAULT_LOCATION: 'The Velvet Room',
+  CLEANERS: '4',
+  CLEANERS_OLD: '',
+  CLEANERS_FROM: '',
   PAYNOW: '',
   GROUP_CHAT_ID: '',
   GROUP_TITLE: '',
@@ -337,7 +340,6 @@ function loadData() {
   };
 }
 // ---------- cleaning roster ----------
-const CLEANERS_PER_CLASS = 4;
 function seedHash(str) {
   let h = 5381;
   for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
@@ -370,7 +372,9 @@ function cleaningRoster(data, cfg) {
         return !(s && s.status === 'absent' && s.marked_at < starts);
       });
       present.sort((a, b) => counts[a.id] - counts[b.id] || seedHash(c.date + a.id) - seedHash(c.date + b.id));
-      roster[c.date] = present.slice(0, CLEANERS_PER_CLASS).map((p) => p.id);
+      // A change to the number of cleaners only applies from the day it was made.
+      const per = cfg.CLEANERS_FROM && c.date < cfg.CLEANERS_FROM && cfg.CLEANERS_OLD ? Number(cfg.CLEANERS_OLD) : Number(cfg.CLEANERS || 4);
+      roster[c.date] = present.slice(0, per).map((p) => p.id);
       roster[c.date].forEach((id) => { counts[id] += 1; });
     });
   return roster;
@@ -467,7 +471,7 @@ function stateFor(me, month) {
     const people = billable(data.people);
     out.admin = {
       lowCount: Number(cfg.LOW_COUNT),
-      defaults: { start: cfg.DEFAULT_START, end: cfg.DEFAULT_END, location: cfg.DEFAULT_LOCATION, rent: Number(cfg.RENT), training: Number(cfg.TRAINING) },
+      defaults: { start: cfg.DEFAULT_START, end: cfg.DEFAULT_END, location: cfg.DEFAULT_LOCATION, rent: Number(cfg.RENT), training: Number(cfg.TRAINING), cleaners: Number(cfg.CLEANERS || 4) },
       classes: data.classes.map((c) => {
         const rows = data.status.filter((s) => s.date === c.date);
         const active = people.filter((p) => c.date >= p.joined && !(p.left && c.date >= p.left));
@@ -864,6 +868,34 @@ const ADMIN_ACTIONS = {
     const rows = readTable('People');
     const row = rows.find((x) => x.id === String(p.id));
     if (row) { row.role = p.role === 'admin' ? 'admin' : 'member'; row.left = ''; writeTable('People', rows); }
+  },
+  setDefaults(me, p) {
+    const cfg = config();
+    ['start', 'end'].forEach((k) => {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(p[k] || '')) throw new Error('Please enter a valid time');
+    });
+    const location = String(p.location || '').trim().slice(0, 100);
+    if (!location) throw new Error('Please enter a location');
+    const n = Number(p.cleaners);
+    if (!Number.isInteger(n) || n < 0 || n > 20) throw new Error('Please enter how many people clean, from 0 to 20');
+    // Upcoming trainings still on the old usual time and place move to the new one.
+    const t = today();
+    const rows = readTable('Classes');
+    rows.forEach((c) => {
+      if (c.date <= t || c.cancelled || !isPaid(c)) return;
+      if (c.start === cfg.DEFAULT_START && c.end === cfg.DEFAULT_END && c.location === cfg.DEFAULT_LOCATION) {
+        c.start = p.start; c.end = p.end; c.location = location;
+      }
+    });
+    writeTable('Classes', rows);
+    setConfig('DEFAULT_START', p.start);
+    setConfig('DEFAULT_END', p.end);
+    setConfig('DEFAULT_LOCATION', location);
+    if (String(n) !== String(cfg.CLEANERS || 4)) {
+      setConfig('CLEANERS_OLD', String(cfg.CLEANERS || 4));
+      setConfig('CLEANERS_FROM', t);
+      setConfig('CLEANERS', String(n));
+    }
   },
   setPaynow(me, p) { setConfig('PAYNOW', String(p.value || '').slice(0, 100)); },
   findGroups() {},
