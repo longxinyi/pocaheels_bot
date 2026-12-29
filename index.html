@@ -423,7 +423,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
       var d = dt(S.today); ui.y = d.getFullYear(); ui.m = d.getMonth();
     }
     if (ui.tab === 'mypay' && !S.myPayment) ui.tab = 'myclasses';
-    if (ui.tab === 'me' && !(S.admin && S.me.pays)) ui.tab = S.admin ? 'classes' : 'myclasses';
+    if (ui.tab === 'me' && !(S.admin && (S.me.pays || S.me.tester))) ui.tab = S.admin ? 'classes' : 'myclasses';
   }
 
   // ---------- admin: classes ----------
@@ -805,7 +805,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
     else {
       var tabs = [];
       if (S.admin) tabs = [['classes', 'Calendar'], ['payments', 'Payments'], ['people', 'People']];
-      if (S.admin) { if (S.me.pays) tabs.push(['me', 'Me']); }
+      if (S.admin) { if (S.me.pays || S.me.tester) tabs.push(['me', 'Me']); }
       else { tabs.push(['classes', 'Calendar']); tabs.push(['myclasses', 'Classes']); if (S.myPayment) tabs.push(['mypay', 'Payment']); }
       var view = ui.tab === 'classes' ? classesView() : ui.tab === 'payments' ? paymentsView() : ui.tab === 'people' ? peopleView() : ui.tab === 'me' ? meView() : ui.tab === 'mypay' ? myPaymentView() : myClassesView();
       html = '<main>' + view + '</main><nav>' + tabs.map(function (n) { return '<button class="' + (ui.tab === n[0] ? 'on' : '') + '" data-act="tab" data-arg="' + n[0] + '">' + n[1] + '</button>'; }).join('') + '</nav>' + sheetView();

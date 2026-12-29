@@ -30,6 +30,7 @@ const DEFAULTS = {
   TOPIC_HANGOUTS: '',
   APP_LINK: '',
   GENERATED_THROUGH: '',
+  TESTERS: '', // Telegram ids of admins who also see the student view without being charged, comma separated.
   PROOF_FOLDER: '',
 };
 const MONTHS_AHEAD = 6;
@@ -343,8 +344,9 @@ function stateFor(me, month) {
   const led = buildLedger(data, cfg);
   const pm = month || defaultMonth(me, data, led, cfg);
   const t = today();
+  const tester = String(cfg.TESTERS || '').split(',').map((x) => x.trim()).indexOf(me.id) >= 0;
   const out = {
-    me: { name: me.name, role: me.role, pays: me.pays === 'yes' },
+    me: { name: me.name, role: me.role, pays: me.pays === 'yes', tester },
     today: t, month: pm, due: dueDate(pm), paymentMonth: paymentMonth(cfg), startMonth: cfg.START_MONTH,
     rent: Number(cfg.RENT), training: Number(cfg.TRAINING), paynow: cfg.PAYNOW,
   };
@@ -371,7 +373,7 @@ function stateFor(me, month) {
     // Marked absent before paying: the payment was already lower, so there is no credit to come.
     inPayment: !!mine[c.date] && mine[c.date].status === 'absent' && data.payments.some((p) => p.person_id === me.id && p.month === c.date.slice(0, 7) && mine[c.date].marked_at <= p.at),
   }));
-  if (me.pays === 'yes') {
+  if (me.pays === 'yes' || tester) {
     out.myPayment = led.summary(me, pm);
     // One line per month for the Classes tab. Only the next unpaid month shows an amount.
     const current = paymentMonth(cfg);
