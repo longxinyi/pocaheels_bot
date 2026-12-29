@@ -693,7 +693,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
         '<div class="inline"><button class="primary" data-act="approve" data-arg="' + esc(p.id) + '">Approve</button><button class="plain" style="width:auto;padding:0 18px" data-act="decline" data-arg="' + esc(p.id) + '">Decline</button></div></div>';
     }).join('') + '</section>';
     h += '<section class="card"><h2>Team</h2>' + a.people.map(function (p) {
-      var label = p.role === 'admin' ? (p.pays ? ' (admin)' : ' (teacher)') : '';
+      var label = p.role === 'admin' ? (p.pays || p.tester ? ' (admin)' : ' (teacher)') : '';
       return '<div class="row team"><span>' + esc(p.name + label) + '</span><button class="text-link" data-act="history" data-arg="' + esc(p.id) + '">View history</button><button class="text-danger" data-act="removePerson" data-arg="' + esc(p.id) + '">Remove</button></div>';
     }).join('') + '<div class="hint">New people appear above after they open the app once.</div></section>';
     h += '<section class="card foldcard' + (isOpen('settings') ? '' : ' closed') + '">' + foldHead('settings', 'Settings', '');

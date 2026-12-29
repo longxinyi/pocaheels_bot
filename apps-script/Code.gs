@@ -498,7 +498,7 @@ function stateFor(me, month) {
         };
       }),
       payments: people.map((p) => led.summary(p, pm)),
-      people: data.people.filter((p) => p.role === 'member' || p.role === 'admin').map((p) => ({ id: p.id, name: p.name, role: p.role, pays: p.pays === 'yes', history: p.pays === 'yes' ? led.history(p, out.paymentMonth) : [] })),
+      people: data.people.filter((p) => p.role === 'member' || p.role === 'admin').map((p) => ({ id: p.id, name: p.name, role: p.role, pays: p.pays === 'yes', tester: String(cfg.TESTERS || '').split(',').map((x) => x.trim()).indexOf(p.id) >= 0, history: p.pays === 'yes' ? led.history(p, out.paymentMonth) : [] })),
       pending: data.people.filter((p) => p.role === 'pending').map((p) => ({ id: p.id, tgName: p.tg_name, username: p.username })),
       group: { id: cfg.GROUP_CHAT_ID, title: cfg.GROUP_TITLE, topics: { payments: cfg.TOPIC_PAYMENTS ? (cfg.TOPIC_PAYMENTS_NAME || 'Saved topic') : '', hangouts: cfg.TOPIC_HANGOUTS ? (cfg.TOPIC_HANGOUTS_NAME || 'Saved topic') : '' } },
       sheetUrl: 'https://docs.google.com/spreadsheets/d/' + bookOrActive().getId() + '/edit',
