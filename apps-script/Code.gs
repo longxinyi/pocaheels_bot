@@ -7,7 +7,7 @@
 const TZ = 'Asia/Singapore';
 const TABLES = {
   People: ['id', 'name', 'username', 'tg_name', 'role', 'pays', 'joined', 'left'],
-  Classes: ['date', 'special', 'cancelled', 'start', 'end', 'location', 'kind', 'title'],
+  Classes: ['date', 'special', 'cancelled', 'start', 'end', 'location', 'kind', 'title', 'rent', 'training'],
   Status: ['date', 'person_id', 'status', 'note', 'marked_at'],
   Hangouts: ['id', 'date', 'title', 'start', 'end', 'location', 'by', 'going', 'deleted'],
   Payments: ['month', 'person_id', 'state', 'amount', 'at', 'by'],
@@ -37,6 +37,13 @@ const MONTHS_AHEAD = 6;
 const MINI_APP_LINK = 'https://t.me/pocaheels_bot?startapp';
 const PROOF_DAYS = 90; // Payment screenshots are deleted after this many days.
 const KINDS = { paid: 'Training', free: 'Extra training', performance: 'Performance', hangout: 'Crew hangout' };
+/** A class's own cost, or the default when it has none. */
+function costOf(c, cfg) {
+  return {
+    rent: c.rent !== undefined && c.rent !== '' ? Number(c.rent) : Number(cfg.RENT),
+    training: c.training !== undefined && c.training !== '' ? Number(c.training) : Number(cfg.TRAINING),
+  };
+}
 function isPaid(c) { return !c.kind || c.kind === 'paid'; }
 function isTraining(c) { return isPaid(c) || c.kind === 'free'; }
 function itemName(c) { return c.title || KINDS[c.kind || 'paid']; }
@@ -236,7 +243,6 @@ function verifyInitData(initData) {
  *   gives TRAINING back as credit.
  */
 function buildLedger(data, cfg) {
-  const rent = Number(cfg.RENT), training = Number(cfg.TRAINING), full = rent + training;
   const statusBy = {};
   data.status.forEach((s) => { statusBy[s.person_id + '|' + s.date] = s; });
   const payBy = {};
@@ -249,13 +255,14 @@ function buildLedger(data, cfg) {
     const s = statusBy[person.id + '|' + c.date];
     const absent = s && s.status === 'absent';
     if (c.cancelled || !isPaid(c)) return 0;
-    if (month < cfg.START_MONTH) return absent ? -training : 0;
-    return absent ? rent : full;
+    const k = costOf(c, cfg);
+    if (month < cfg.START_MONTH) return absent ? -k.training : 0;
+    return absent ? k.rent : k.rent + k.training;
   }
   function summary(person, month) {
     let before = 0, thisMonth = 0;
     const lines = [];
-    let here = 0, away = 0;
+    const here = {}, away = {};
     const offsets = [];
     const prev = addMonths(month, -1);
     data.classes.forEach((c) => {
@@ -267,24 +274,32 @@ function buildLedger(data, cfg) {
         const s = statusBy[person.id + '|' + c.date];
         if (m === prev && s && s.status === 'absent' && !c.cancelled && isPaid(c) && c.date >= person.joined) {
           const p = payBy[person.id + '|' + prev];
-          if (prev < cfg.START_MONTH || (p && s.marked_at > p.at)) offsets.push(c.date);
+          if (prev < cfg.START_MONTH || (p && s.marked_at > p.at)) offsets.push(c);
         }
         return;
       }
       thisMonth += amt;
       if (c.cancelled || amt === 0) return;
-      if (amt === rent) away += 1;
-      else here += 1;
+      const s = statusBy[person.id + '|' + c.date];
+      const bucket = s && s.status === 'absent' ? away : here;
+      bucket[amt] = (bucket[amt] || 0) + 1;
     });
     data.payments.forEach((p) => {
       if (p.person_id === person.id && p.month < month) before += Number(p.amount);
     });
-    if (here) lines.push({ l: here + (here === 1 ? ' class' : ' classes') + ' at $' + full, v: '$' + here * full });
-    if (away) lines.push({ l: away + (away === 1 ? ' absence' : ' absences') + ', rent $' + rent, v: '$' + away * rent });
+    Object.keys(here).sort((a, b) => b - a).forEach((amt) => {
+      const n = here[amt];
+      lines.push({ l: n + (n === 1 ? ' class' : ' classes') + ' at $' + amt, v: '$' + n * amt });
+    });
+    Object.keys(away).sort((a, b) => b - a).forEach((amt) => {
+      const n = away[amt];
+      lines.push({ l: n + (n === 1 ? ' absence' : ' absences') + ', rent $' + amt, v: '$' + n * amt });
+    });
     let left = before;
-    offsets.forEach((d) => {
-      lines.push({ l: 'Offset: absent ' + niceDate(d).slice(4), v: '-$' + training });
-      left -= training;
+    offsets.forEach((c) => {
+      const t = costOf(c, cfg).training;
+      lines.push({ l: 'Offset: absent ' + niceDate(c.date).slice(4), v: '-$' + t });
+      left -= t;
     });
     if (left > 0) lines.push({ l: 'Credit from before', v: '-$' + left });
     if (left < 0) lines.push({ l: 'Owing from before', v: '$' + -left });
@@ -412,6 +427,7 @@ function stateFor(me, month) {
     status: mine[c.date] ? mine[c.date].status : 'coming', note: mine[c.date] ? mine[c.date].note : '',
     paid: c.date.slice(0, 7) < cfg.START_MONTH || data.payments.some((p) => p.person_id === me.id && p.month === c.date.slice(0, 7)),
     offMonth: creditMonth(c.date.slice(0, 7)),
+    rent: costOf(c, cfg).rent, training: costOf(c, cfg).training,
     cleaners: (roster[c.date] || []).map((id) => cleanerName[id]),
     cleaning: (roster[c.date] || []).indexOf(me.id) >= 0,
     // Marked absent before paying: the payment was already lower, so there is no credit to come.
@@ -451,7 +467,7 @@ function stateFor(me, month) {
     const people = billable(data.people);
     out.admin = {
       lowCount: Number(cfg.LOW_COUNT),
-      defaults: { start: cfg.DEFAULT_START, end: cfg.DEFAULT_END, location: cfg.DEFAULT_LOCATION },
+      defaults: { start: cfg.DEFAULT_START, end: cfg.DEFAULT_END, location: cfg.DEFAULT_LOCATION, rent: Number(cfg.RENT), training: Number(cfg.TRAINING) },
       classes: data.classes.map((c) => {
         const rows = data.status.filter((s) => s.date === c.date);
         const active = people.filter((p) => c.date >= p.joined && !(p.left && c.date >= p.left));
@@ -460,7 +476,8 @@ function stateFor(me, month) {
         return {
           date: c.date, cancelled: !!c.cancelled, start: c.start, end: c.end, location: c.location, kind: c.kind || 'paid', title: c.title,
           coming: active.length - absent.length, total: active.length,
-          comingNames: active.filter((p) => absent.indexOf(p) < 0).map((p) => p.name),
+          rent: costOf(c, cfg).rent, training: costOf(c, cfg).training,
+          customCost: (c.rent !== '' && c.rent !== undefined) || (c.training !== '' && c.training !== undefined),
           cleaners: (roster[c.date] || []).map((id) => cleanerName[id]),
           absent: absent.map((p) => {
             const n = rows.find((s) => s.person_id === p.id).note;
@@ -711,12 +728,36 @@ const ADMIN_ACTIONS = {
     });
     if (p.location !== undefined && !String(p.location).trim()) throw new Error('Please enter a location');
     if (p.kind !== undefined && !KINDS[p.kind]) throw new Error('Unknown type');
+    ['rent', 'training'].forEach((k) => {
+      if (p[k] === undefined) return;
+      const n = Number(p[k]);
+      if (p[k] === '' || isNaN(n) || n < 0 || n > 1000 || Math.round(n * 100) !== n * 100) throw new Error('Please enter a valid cost');
+      p[k] = String(n);
+    });
     const cfg = config();
     const rows = readTable('Classes');
     let c = rows.find((x) => x.date === p.date);
     const isNew = !c;
-    if (isNew) { c = { date: p.date, special: '', cancelled: '', start: cfg.DEFAULT_START, end: cfg.DEFAULT_END, location: cfg.DEFAULT_LOCATION, kind: 'free', title: '' }; rows.push(c); }
+    if (isNew) { c = { date: p.date, special: '', cancelled: '', start: cfg.DEFAULT_START, end: cfg.DEFAULT_END, location: cfg.DEFAULT_LOCATION, kind: 'free', title: '', rent: '', training: '' }; rows.push(c); }
     const before = whenWhere(c);
+    const costBefore = costOf(c, cfg);
+    if (p.rent !== undefined && p.training !== undefined) {
+      if (p.setDefault) {
+        // Earlier classes keep what they cost, so months already worked out don't change.
+        rows.forEach((x) => {
+          if (x.date >= p.date) return;
+          if (x.rent === '' || x.rent === undefined) x.rent = cfg.RENT;
+          if (x.training === '' || x.training === undefined) x.training = cfg.TRAINING;
+        });
+        setConfig('RENT', p.rent);
+        setConfig('TRAINING', p.training);
+        cfg.RENT = p.rent; cfg.TRAINING = p.training;
+        c.rent = ''; c.training = '';
+      } else {
+        c.rent = p.rent === String(cfg.RENT) ? '' : p.rent;
+        c.training = p.training === String(cfg.TRAINING) ? '' : p.training;
+      }
+    }
     if (p.cancelled !== undefined) c.cancelled = p.cancelled ? 'yes' : '';
     if (p.start !== undefined) c.start = p.start;
     if (p.end !== undefined) c.end = p.end;
@@ -733,6 +774,10 @@ const ADMIN_ACTIONS = {
     if (p.cancelled && p.notify) notifyGroup(esc('‼️ ' + niceDate(p.date) + ': class is cancelled.'));
     else if (p.notify && isNew) notifyGroup(esc((isTraining(c) ? '🫪 New class' : '💃 New event') + ' on ' + niceDate(p.date) + ': ' + itemName(c) + ', ' + whenWhere(c) + '.'));
     else if (p.notify && before !== whenWhere(c)) notifyGroup(esc('‼️ ' + niceDate(p.date) + ' ' + itemName(c) + ' is now ' + whenWhere(c) + '.'));
+    const costNow = costOf(c, cfg);
+    if (p.notify && !isNew && !p.cancelled && isPaid(c) && (costNow.rent !== costBefore.rent || costNow.training !== costBefore.training)) {
+      notifyGroup(esc('‼️ ' + niceDate(p.date) + ' ' + itemName(c) + ' now costs $' + (costNow.rent + costNow.training) + ' ($' + costNow.rent + ' rent if absent).'));
+    }
   },
   confirm(me, p) {
     const row = readTable('Payments').find((r) => r.month === p.month && r.person_id === String(p.id));
