@@ -500,7 +500,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
     } else if (c.cancelled) {
       h += '<div class="hint">Nobody is charged for this class.</div><button class="outline" data-act="restoreClass">Bring this class back</button>';
     } else if (ui.editing) {
-      h += classFields(draftFor(s, c)) + '<button class="primary" id="savebtn" data-act="saveClass"' + (canSave() ? '' : ' disabled') + '>Save changes</button><button class="plain" data-act="stopEditing">Discard changes</button>';
+      h += classFields(draftFor(s, c)) + '<div class="btnrow"><button class="primary" id="savebtn" data-act="saveClass"' + (canSave() ? '' : ' disabled') + '>Save</button><button class="plain" data-act="stopEditing">Discard</button></div>';
     } else {
       h += '<div class="infoline"><span>' + esc(whenWhere(c)) + '</span><button class="pencil" aria-label="Edit time and location" data-act="editClass">' + PENCIL + '</button></div>';
       if (c.customCost && (!c.kind || c.kind === 'paid')) h += '<div><strong>Cost:</strong> $' + (c.rent + c.training) + ' ($' + c.rent + ' rent if absent)</div>';
@@ -513,7 +513,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
         h += c.everyone.map(function (p) {
           var cur = f.statuses[p.id] || p.status;
           return '<div class="row"><span>' + esc(p.name) + '</span><select aria-label="' + esc(p.name) + ' status" data-change="statusFor" data-arg="' + esc(p.id) + '">' + ['coming', 'late', 'absent'].map(function (o) { return '<option value="' + o + '"' + (cur === o ? ' selected' : '') + '>' + o[0].toUpperCase() + o.slice(1) + '</option>'; }).join('') + '</select></div>';
-        }).join('') + '<button class="primary" id="savebtn" data-act="saveClass"' + (canSave() ? '' : ' disabled') + '>Save changes</button><button class="plain" data-act="stopEditing">Discard changes</button>';
+        }).join('') + '<div class="btnrow"><button class="primary" id="savebtn" data-act="saveClass"' + (canSave() ? '' : ' disabled') + '>Save</button><button class="plain" data-act="stopEditing">Discard</button></div>';
       } else {
         h += '<div class="btnrow"><button class="outline" data-act="toggleEdit">Change status</button><button class="danger" data-act="cancelClass">' + (c.kind === 'performance' || c.kind === 'hangout' ? 'Cancel event' : 'Cancel class') + '</button></div>';
       }
@@ -544,7 +544,7 @@ nav button.on{font-family:var(--display);font-style:italic;font-size:19px;font-w
         '<div class="times"><label class="field">Starts (optional)<input type="time" value="' + esc(f.start) + '" data-hg="start"></label><label class="field">Ends (optional)<input type="time" value="' + esc(f.end) + '" data-hg="end"></label></div>' +
         '<label class="field">Location (optional)<input type="text" value="' + esc(f.location) + '" data-hg="location"></label>' +
         '<label class="check"><input type="checkbox" data-hgcheck="notify"' + (f.notify ? ' checked' : '') + '><span>Inform group</span></label>' +
-        '<button class="primary" id="hgsave" data-act="saveHangout"' + (canSaveHangout() ? '' : ' disabled') + '>Save hangout</button><button class="plain" data-act="closeHangout">Discard</button>';
+        '<div class="btnrow"><button class="primary" id="hgsave" data-act="saveHangout"' + (canSaveHangout() ? '' : ' disabled') + '>Save</button><button class="plain" data-act="closeHangout">Discard</button></div>';
       return html + '</section>';
     }
     html += items.map(function (h) {
